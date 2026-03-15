@@ -7,20 +7,32 @@ import tempfile
 
 def extract_text_from_file(file_path: str) -> str:
     """
-    Extract text from PDF or image file using OCR
+    Extract text from PDF or image or textfile using OCR
     """
     file_ext = Path(file_path).suffix.lower()
     
     try:
-        if file_ext == '.pdf':
-            return extract_text_from_pdf(file_path)
+        # Handle text files directly
+        if file_ext == '.txt':
+            with open(file_path, 'r', encoding='utf-8') as f:
+                return f.read()
+                
+        elif file_ext == '.pdf':
+            # Try direct text extraction first
+            text = extract_text_from_pdf_direct(file_path)
+            if text and text.strip():
+                return text
+            # Fall back to OCR for scanned PDFs
+            return extract_text_from_pdf_ocr(file_path)
+            
         elif file_ext in ['.jpg', '.jpeg', '.png']:
             return extract_text_from_image(file_path)
+            
         else:
             raise ValueError(f"Unsupported file type: {file_ext}")
     
     except Exception as e:
-        raise Exception(f"OCR failed: {str(e)}")
+        raise Exception(f"OCR failed or Text extraction failed: {str(e)}")
 
 def extract_text_from_image(image_path: str) -> str:
     """

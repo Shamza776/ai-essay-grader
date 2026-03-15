@@ -6,6 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, s
 from sqlalchemy.orm import Session
 from typing import List
 
+from app.services.export_service import generate_report
+from fastapi.responses import StreamingResponse
+from typing import Optional 
+
 from app.api import dependencies
 from app.models.user import User
 from app.models.essay import Essay
@@ -50,7 +54,7 @@ async def upload_essay(
         )
     
     # Validate file type
-    allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+    allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png', '.txt']
     file_ext = Path(file.filename).suffix.lower()
     
     if file_ext not in allowed_extensions:
@@ -239,3 +243,83 @@ def delete_essay(
     db.commit()
     
     return None
+
+@router.get("/export")
+def export_essays(
+    format: str = "csv",  # "csv" or "excel"
+    status: Optional[str] = None,  # filter by status
+    from_date: Optional[str] = None,  # filter by date
+    to_date: Optional[str] = None,
+    db: Session = Depends(dependencies.get_db),
+    current_user: User = Depends(dependencies.get_current_active_user)
+):
+    """Export essays data to CSV or Excel"""
+    
+    # Build query
+    query = db.query(Essay).filter(Essay.user_id == current_user.id)
+    
+    # Apply filters
+    if status:
+        query = query.filter(Essay.status == status)
+    
+    if from_date:
+        query = query.filter(Essay.uploaded_at >= from_date)
+    
+    if to_date:
+        query = query.filter(Essay.uploaded_at <= to_date)
+    
+    # Get essays
+    essays = query.order_by(Essay.uploaded_at.desc()).all()
+    
+    # Convert to dict for export
+    essays_data = []
+    for essay in essays:
+        essays_data.append({
+            "id": essay.id,
+            "filename": essay.filename,
+            "uploaded_at": essay.uploaded_at,
+            "graded_at": essay.graded_at,
+            "status": essay.status,
+            "total_score": essay.total_score,
+            "criteria_scores": essay.criteria_scores,
+            "feedback": essay.feedback,
+            "extracted_text": essay.extracted_text[:500] + "..." if essay.extracted_text and len(essay.extracted_text) > 500 else essay.extracted_text
+        })
+    
+    # Generate export
+    return generate_report(essays_data, format)
+
+@router.post("/batch/export")
+def export_selected_essays(
+    essay_ids: List[int],
+    format: str = "csv",
+    db: Session = Depends(dependencies.get_db),
+    current_user: User = Depends(dependencies.get_current_active_user)
+):
+    """Export specific essays by ID"""
+    
+    essays = db.query(Essay).filter(
+        Essay.id.in_(essay_ids),
+        Essay.user_id == current_user.id
+    ).all()
+    
+    if len(essays) != len(essay_ids):
+        raise HTTPException(
+            status_code=400,
+            detail="One or more essays not found"
+        )
+    
+    essays_data = []
+    for essay in essays:
+        essays_data.append({
+            "id": essay.id,
+            "filename": essay.filename,
+            "uploaded_at": essay.uploaded_at,
+            "graded_at": essay.graded_at,
+            "status": essay.status,
+            "total_score": essay.total_score,
+            "criteria_scores": essay.criteria_scores,
+            "feedback": essay.feedback
+        })
+    
+    return generate_report(essays_data, format)

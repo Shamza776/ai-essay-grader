@@ -17,3 +17,4 @@ class User(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     rubrics = relationship("Rubric", back_populates="user", cascade="all, delete-orphan")
     essays = relationship("Essay", back_populates="user", cascade="all, delete-orphan") 
+    batch_jobs = relationship("BatchJob", back_populates="user") 

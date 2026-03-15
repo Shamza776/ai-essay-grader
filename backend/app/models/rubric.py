@@ -8,7 +8,7 @@ class Rubric(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)  # e.g., "Marketing Midterm Rubric"
-    description = Column(Text)
+    description = Column(Text, nullable=True)
     
     # The actual rubric criteria stored as JSON
     # Example: [{"criterion": "Understanding", "max_score": 30}, ...]
