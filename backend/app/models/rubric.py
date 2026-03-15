@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime, JSON
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime, JSON, Boolean
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.core.database import Base
@@ -15,7 +15,9 @@ class Rubric(Base):
     criteria = Column(JSON, nullable=False)
     
     # Model answer text (optional)
-    model_answer = Column(Text)
+    model_answer = Column(Text, nullable=True)
+
+    grading_mode = Column(String, default="ai")  # "ai" or "model_answer"
     
     # Who created it
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)

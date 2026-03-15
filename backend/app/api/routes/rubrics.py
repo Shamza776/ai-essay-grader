@@ -11,14 +11,19 @@ router = APIRouter()
 
 @router.post("/", response_model=RubricSchema)
 def create_rubric(
-    rubric_data: RubricCreate,
+    rubric_data: RubricCreate,  # Make sure this includes grading_mode
     db: Session = Depends(dependencies.get_db),
     current_user: User = Depends(dependencies.get_current_active_user)
 ):
     """Create a new grading rubric"""
     
+    # Set default mode if not provided
+    rubric_dict = rubric_data.model_dump()
+    if 'grading_mode' not in rubric_dict:
+        rubric_dict['grading_mode'] = 'ai'
+    
     db_rubric = Rubric(
-        **rubric_data.model_dump(),
+        **rubric_dict,
         user_id=current_user.id
     )
     

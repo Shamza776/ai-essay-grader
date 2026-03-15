@@ -8,6 +8,7 @@ class RubricBase(BaseModel):
     description: Optional[str] = None
     criteria: List[Dict[str, Any]]
     model_answer: Optional[str] = None
+    grading_model: str = "ai"
 
 # Create rubric request
 class RubricCreate(RubricBase):
