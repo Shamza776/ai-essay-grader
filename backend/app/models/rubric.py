@@ -29,4 +29,5 @@ class Rubric(Base):
 
      # Relationships
     user = relationship("User", back_populates="rubrics")
-    essays = relationship("Essay", back_populates="rubric")
+    essays = relationship("Essay", back_populates="rubric") 
+    

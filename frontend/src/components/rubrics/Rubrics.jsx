@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { rubrics } from '../../services/api';
 import {
@@ -41,22 +41,24 @@ const Rubrics = () => {
     }
   };
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  const handleInputChange = useCallback((e) => {
+  const { name, value } = e.target;
+  setFormData(prev => ({
+    ...prev,
+    [name]: value
+  }));
+}, []);
 
-  const handleCriterionChange = (index, field, value) => {
-    const updatedCriteria = [...formData.criteria];
+  const handleCriterionChange = useCallback((index, field, value) => {
+  setFormData(prev => {
+    const updatedCriteria = [...prev.criteria];
     updatedCriteria[index][field] = field === 'max_score' ? parseInt(value) || 0 : value;
-    setFormData(prev => ({
+    return {
       ...prev,
       criteria: updatedCriteria
-    }));
-  };
+    };
+  });
+}, []);
 
   const addCriterion = () => {
     setFormData(prev => ({

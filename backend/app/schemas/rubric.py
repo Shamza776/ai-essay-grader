@@ -1,27 +1,24 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
-# Base rubric properties
 class RubricBase(BaseModel):
     title: str
     description: Optional[str] = None
     criteria: List[Dict[str, Any]]
     model_answer: Optional[str] = None
-    grading_model: str = "ai"
+    grading_mode: Optional[str] = Field(default="ai")
 
-# Create rubric request
 class RubricCreate(RubricBase):
     pass
 
-# Update rubric request
 class RubricUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     criteria: Optional[List[Dict[str, Any]]] = None
     model_answer: Optional[str] = None
+    grading_mode: Optional[str] = None
 
-# Rubric response
 class Rubric(RubricBase):
     id: int
     user_id: int

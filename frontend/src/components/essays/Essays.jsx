@@ -9,15 +9,16 @@ import {
   XCircleIcon,
   FunnelIcon,
   ArrowDownTrayIcon,
+  ArrowPathIcon,
 } from '@heroicons/react/24/outline';
-import { ArrowPathIcon } from '@heroicons/react/24/outline';
 
 const Essays = () => {
   const [essaysList, setEssaysList] = useState([]);
   const [rubricsList, setRubricsList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState('all'); // all, graded, pending, failed
+  const [success, setSuccess] = useState('');
+  const [filter, setFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEssays, setSelectedEssays] = useState([]);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -26,6 +27,7 @@ const Essays = () => {
     rubric_id: '',
   });
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [selectedFileName, setSelectedFileName] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -53,33 +55,54 @@ const Essays = () => {
     const file = e.target.files[0];
     if (file) {
       setUploadData(prev => ({ ...prev, file }));
+      setSelectedFileName(file.name);
     }
   };
 
-  const handleUpload = async (e) => {
-    e.preventDefault();
-    if (!uploadData.file || !uploadData.rubric_id) {
-      setError('Please select a file and rubric');
-      return;
-    }
+ const handleUpload = async (e) => {
+  e.preventDefault();
+  
+  console.log('Uploading with:', {
+    file: uploadData.file?.name,
+    rubric_id: uploadData.rubric_id
+  });
+  
+  if (!uploadData.file || !uploadData.rubric_id) {
+    setError('Please select a file and rubric');
+    return;
+  }
 
-    try {
-      setUploadProgress(0);
-      const response = await essays.upload(uploadData.file, uploadData.rubric_id);
-      setUploadProgress(100);
-      setShowUploadModal(false);
-      setUploadData({ file: null, rubric_id: '' });
-      fetchData();
-    } catch (err) {
-      setError('Upload failed: ' + (err.response?.data?.detail || err.message));
-    } finally {
-      setUploadProgress(null);
-    }
-  };
+  try {
+    setUploadProgress(0);
+    const formData = new FormData();
+    formData.append('file', uploadData.file);
+    formData.append('rubric_id', uploadData.rubric_id);
+    
+    const response = await essays.upload(uploadData.file, uploadData.rubric_id);
+    console.log('Upload response:', response.data);
+    
+    setUploadProgress(100);
+    setShowUploadModal(false);
+    setUploadData({ file: null, rubric_id: '' });
+    setSelectedFileName('');
+    
+    await fetchData();
+    setSuccess('Essay uploaded successfully!');
+    setTimeout(() => setSuccess(''), 3000);
+    
+  } catch (err) {
+    console.error('Upload error:', err);
+    setError('Upload failed: ' + (err.response?.data?.detail || err.message));
+  } finally {
+    setUploadProgress(null);
+  }
+};
 
   const handleProcess = async (essayId) => {
     try {
       await essays.process(essayId);
+      setSuccess('Essay processing started!');
+      setTimeout(() => setSuccess(''), 3000);
       fetchData();
     } catch (err) {
       setError('Failed to process essay');
@@ -91,6 +114,8 @@ const Essays = () => {
     
     try {
       await essays.delete(essayId);
+      setSuccess('Essay deleted successfully!');
+      setTimeout(() => setSuccess(''), 3000);
       fetchData();
     } catch (err) {
       setError('Failed to delete essay');
@@ -101,7 +126,6 @@ const Essays = () => {
     try {
       const response = await essays.export(format);
       
-      // Create download link
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
@@ -109,6 +133,9 @@ const Essays = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      
+      setSuccess(`Export successful! File downloaded as essays_export.${format}`);
+      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError('Export failed');
     }
@@ -129,6 +156,9 @@ const Essays = () => {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      
+      setSuccess(`Exported ${selectedEssays.length} essays successfully!`);
+      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError('Batch export failed');
     }
@@ -150,7 +180,6 @@ const Essays = () => {
     }
   };
 
-  // Filter essays based on status and search
   const filteredEssays = essaysList.filter(essay => {
     const matchesFilter = filter === 'all' || essay.status === filter;
     const matchesSearch = essay.filename.toLowerCase().includes(searchTerm.toLowerCase());
@@ -187,9 +216,12 @@ const Essays = () => {
             </label>
             <select
               value={uploadData.rubric_id}
-              onChange={(e) => setUploadData(prev => ({ ...prev, rubric_id: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-              required
+              onChange={(e) => {
+    console.log('Selected rubric ID:', e.target.value);
+    setUploadData(prev => ({ ...prev, rubric_id: e.target.value }));
+  }}
+  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
+  required
             >
               <option value="">Choose a rubric...</option>
               {rubricsList.map(rubric => (
@@ -204,13 +236,31 @@ const Essays = () => {
             <label className="block text-gray-700 text-sm font-bold mb-2">
               Choose File
             </label>
-            <input
-              type="file"
-              onChange={handleFileChange}
-              accept=".pdf,.txt,.jpg,.jpeg,.png"
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-              required
-            />
+            <div className="flex items-center space-x-2">
+              <label className="flex-1 cursor-pointer bg-gray-50 border border-gray-300 rounded px-4 py-2 hover:bg-gray-100 text-center">
+                <span className="text-gray-600">
+                  {selectedFileName || 'Click to select file'}
+                </span>
+                <input
+                  type="file"
+                  onChange={handleFileChange}
+                  accept=".pdf,.txt,.jpg,.jpeg,.png"
+                  className="hidden"
+                />
+              </label>
+              {selectedFileName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUploadData(prev => ({ ...prev, file: null }));
+                    setSelectedFileName('');
+                  }}
+                  className="text-red-500 hover:text-red-700"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
             <p className="text-xs text-gray-500 mt-1">
               Supported: PDF, TXT, JPG, PNG
             </p>
@@ -224,6 +274,7 @@ const Essays = () => {
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
+              <p className="text-xs text-center text-gray-500 mt-1">{uploadProgress}% uploaded</p>
             </div>
           )}
 
@@ -276,15 +327,20 @@ const Essays = () => {
             <ArrowDownTrayIcon className="h-5 w-5 mr-2" />
             Export Excel
           </button>
-
+          <button
+            onClick={() => fetchData()}
+            className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 flex items-center"
+          >
+            <ArrowPathIcon className="h-5 w-5 mr-2" />
+            Refresh
+          </button>
           <Link
             to="/essays/batch"
             className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center"
-            >
+          >
             <ArrowPathIcon className="h-5 w-5 mr-2" />
-             Batch Process
-            </Link>
-
+            Batch Process
+          </Link>
           <button
             onClick={() => setShowUploadModal(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center"
@@ -294,6 +350,20 @@ const Essays = () => {
           </button>
         </div>
       </div>
+
+      {/* Success Message */}
+      {success && (
+        <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">
+          {success}
+        </div>
+      )}
+
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+          {error}
+        </div>
+      )}
 
       {/* Batch Actions */}
       {selectedEssays.length > 0 && (
@@ -339,12 +409,6 @@ const Essays = () => {
           </div>
         </div>
       </div>
-
-      {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
-          {error}
-        </div>
-      )}
 
       {/* Essays Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
@@ -432,9 +496,9 @@ const Essays = () => {
                     {essay.status === 'uploaded' && (
                       <button
                         onClick={() => handleProcess(essay.id)}
-                        className="text-green-600 hover:text-green-900"
+                        className="text-green-600 hover:text-green-900 font-medium"
                       >
-                        Process
+                        Grade Now
                       </button>
                     )}
                     <Link
