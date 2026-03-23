@@ -16,14 +16,12 @@ const Rubrics = () => {
   const [selectedRubric, setSelectedRubric] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    criteria: [
-      { criterion: '', max_score: 0 }
-    ],
-    model_answer: '',
-    grading_mode: 'ai'
-  });
+  title: '',
+  description: '',
+  criteria: [{ criterion: '', max_score: 0 }],
+  model_answer: '',
+  grading_mode: 'ai'  // Change from grading_model to grading_mode
+});
 
   useEffect(() => {
     fetchRubrics();
@@ -86,9 +84,12 @@ const Rubrics = () => {
       const totalMaxScore = formData.criteria.reduce((sum, c) => sum + (c.max_score || 0), 0);
       
       const rubricData = {
-        ...formData,
-        criteria: formData.criteria.filter(c => c.criterion.trim() !== '')
-      };
+  title: formData.title,
+  description: formData.description,
+  criteria: formData.criteria.filter(c => c.criterion.trim() !== ''),
+  model_answer: formData.model_answer,
+  grading_mode: formData.grading_mode  // Change grading_model to grading_mode
+};
       
       if (selectedRubric) {
         await rubrics.update(selectedRubric.id, rubricData);
@@ -234,14 +235,14 @@ const Rubrics = () => {
               Grading Mode
             </label>
             <select
-              name="grading_mode"
-              value={formData.grading_mode}
-              onChange={handleInputChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-            >
-              <option value="ai">AI Assessment (Use AI's knowledge)</option>
-              <option value="model_answer">Model Answer (Compare with model answer)</option>
-            </select>
+  name="grading_mode"  // Change from grading_model to grading_mode
+  value={formData.grading_mode}
+  onChange={handleInputChange}
+  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
+>
+  <option value="ai">AI Assessment (Use AI's knowledge)</option>
+  <option value="model_answer">Model Answer (Compare with model answer)</option>
+</select>
           </div>
 
           <div className="mb-4">

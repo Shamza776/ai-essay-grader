@@ -31,28 +31,36 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (username, password) => {
-    try {
-      setError('');
-      const response = await auth.login(username, password);
-      localStorage.setItem('token', response.data.access_token);
-      await loadUser();
-      return true;
-    } catch (error) {
-      setError(error.response?.data?.detail || 'Login failed');
-      return false;
-    }
-  };
+  try {
+    setError('');
+    const response = await auth.login(username, password);
+    console.log('Login response:', response.data); // Debug
+    
+    // Make sure this is correct
+    localStorage.setItem('token', response.data.access_token);
+    
+    await loadUser();
+    return true;
+  } catch (error) {
+    console.error('Login error:', error);
+    setError(error.response?.data?.detail || 'Login failed');
+    return false;
+  }
+};
 
   const register = async (userData) => {
-    try {
-      setError('');
-      await auth.register(userData);
-      return true;
-    } catch (error) {
-      setError(error.response?.data?.detail || 'Registration failed');
-      return false;
-    }
-  };
+  try {
+    setError('');
+    console.log('Attempting registration:', userData);
+    const response = await auth.register(userData);
+    console.log('Registration success:', response.data);
+    return true;
+  } catch (error) {
+    console.error('Registration error:', error);
+    setError(error.response?.data?.detail || 'Registration failed');
+    return false;
+  }
+};
 
   const logout = () => {
     localStorage.removeItem('token');
