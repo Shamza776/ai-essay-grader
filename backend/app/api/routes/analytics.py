@@ -110,7 +110,7 @@ def get_analytics_summary(
         "average_score": round(avg_score, 2),
         "highest_score": max(scores) if scores else 0,
         "lowest_score": min(scores) if scores else 0,
-        "total_processing_time": sum((e.graded_at - e.uploaded_at).total_seconds() / 60 for e in essays if e.graded_at),
+        "total_processing_time": round(sum((e.graded_at - e.uploaded_at).total_seconds() for e in essays if e.graded_at and e.graded_at > e.uploaded_at) / 60, 2),
         "average_processing_time": round(sum((e.graded_at - e.uploaded_at).total_seconds() / 60 for e in essays if e.graded_at) / len(essays), 2) if essays else 0,
         "scores_by_rubric": rubric_scores,
         "daily_submissions": daily_list,

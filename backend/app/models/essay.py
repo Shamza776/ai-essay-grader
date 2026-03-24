@@ -24,6 +24,7 @@ class Essay(Base):
     total_score = Column(Float, nullable=True)
     criteria_scores = Column(JSON, nullable=True)  # Store scores per criterion
     feedback = Column(Text, nullable=True)
+    processing_time = Column(Float, nullable=True) #time in seconds
     
     # Foreign keys
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)

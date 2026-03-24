@@ -5,6 +5,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from sqlalchemy.orm import Session
 from typing import List
+import logging
 
 from app.services.export_service import generate_report
 from fastapi.responses import StreamingResponse
@@ -22,11 +23,19 @@ from app.schemas.essay import (
 )
 from app.core.config import settings
 
-# Will create these services next
+# Import services
 from app.services.ocr_service import extract_text_from_file
 from app.services.grading_service import grade_essay
 
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
+# Ensure upload directory exists
+UPLOAD_DIR = Path("./uploads/essays")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 @router.post("/upload", response_model=EssayUploadResponse)
 async def upload_essay(
@@ -38,7 +47,7 @@ async def upload_essay(
     """Upload a student essay (PDF or image)"""
     
     try:
-        print(f"Upload attempt - User: {current_user.id}, Rubric ID: {rubric_id}, File: {file.filename}")
+        logger.info(f"Upload attempt - User: {current_user.id}, Rubric ID: {rubric_id}, File: {file.filename}")
         
         # Check if rubric exists and belongs to user
         rubric = db.query(Rubric).filter(
@@ -47,13 +56,13 @@ async def upload_essay(
         ).first()
         
         if not rubric:
-            print(f"Rubric {rubric_id} not found for user {current_user.id}")
+            logger.error(f"Rubric {rubric_id} not found for user {current_user.id}")
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Rubric not found"
             )
         
-        print(f"Found rubric: {rubric.title}")
+        logger.info(f"Found rubric: {rubric.title}")
         
         # Validate file type
         allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png', '.txt']
@@ -70,7 +79,7 @@ async def upload_essay(
         safe_filename = f"{current_user.id}_{timestamp}_{file.filename}"
         file_path = UPLOAD_DIR / safe_filename
         
-        print(f"Saving to: {file_path}")
+        logger.info(f"Saving to: {file_path}")
         
         # Save file
         with open(file_path, "wb") as buffer:
@@ -78,7 +87,7 @@ async def upload_essay(
         
         # Get file size
         file_size = os.path.getsize(file_path)
-        print(f"File saved, size: {file_size} bytes")
+        logger.info(f"File saved, size: {file_size} bytes")
         
         # Create database record
         db_essay = Essay(
@@ -94,7 +103,7 @@ async def upload_essay(
         db.commit()
         db.refresh(db_essay)
         
-        print(f"Essay created with ID: {db_essay.id}")
+        logger.info(f"Essay created with ID: {db_essay.id}")
         
         return EssayUploadResponse(
             id=db_essay.id,
@@ -104,20 +113,15 @@ async def upload_essay(
         )
         
     except HTTPException:
-        # Re-raise HTTP exceptions
         raise
     except Exception as e:
-        print(f"ERROR in upload: {str(e)}")
+        logger.error(f"ERROR in upload: {str(e)}")
         import traceback
         traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Upload failed: {str(e)}"
         )
-
-# Ensure upload directory exists
-UPLOAD_DIR = Path("./uploads/essays")
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 @router.post("/{essay_id}/process", response_model=EssayStatus)
 async def process_essay(
@@ -127,7 +131,8 @@ async def process_essay(
 ):
     """Process essay: OCR and grading"""
     
-    print(f"\n=== PROCESSING ESSAY {essay_id} ===")
+    start_time = datetime.now()
+    logger.info(f"\n=== PROCESSING ESSAY {essay_id} ===")
     
     essay = db.query(Essay).filter(Essay.id == essay_id).first()
     
@@ -137,20 +142,20 @@ async def process_essay(
     if essay.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
     
-    print(f"Essay found: {essay.filename}")
-    print(f"Rubric ID: {essay.rubric_id}")
-    print(f"Status: {essay.status}")
+    logger.info(f"Essay found: {essay.filename}")
+    logger.info(f"Rubric ID: {essay.rubric_id}")
+    logger.info(f"Status: {essay.status}")
     
     # Check if rubric exists
     rubric = db.query(Rubric).filter(Rubric.id == essay.rubric_id).first()
     if not rubric:
-        print(f"ERROR: Rubric {essay.rubric_id} not found!")
+        logger.error(f"ERROR: Rubric {essay.rubric_id} not found!")
         raise HTTPException(
             status_code=404,
             detail=f"Rubric {essay.rubric_id} not found"
         )
     
-    print(f"Rubric found: {rubric.title}")
+    logger.info(f"Rubric found: {rubric.title}")
     
     # Update status to processing
     essay.status = "processing"
@@ -158,15 +163,15 @@ async def process_essay(
     
     try:
         # Step 1: Extract text using OCR
-        print("Extracting text from file...")
+        logger.info("Extracting text from file...")
         extracted_text = extract_text_from_file(essay.file_path)
         essay.extracted_text = extracted_text
-        print(f"Extracted {len(extracted_text)} characters")
+        logger.info(f"Extracted {len(extracted_text)} characters")
         
         # Step 2: Grade the essay
-        print("Grading essay...")
+        logger.info("Grading essay...")
         grading_result = await grade_essay(essay.id, db)
-        print(f"Grading result: {grading_result}")
+        logger.info(f"Grading result: {grading_result}")
         
         # Step 3: Update essay with results
         essay.total_score = grading_result["total_score"]
@@ -175,11 +180,16 @@ async def process_essay(
         essay.status = "graded"
         essay.graded_at = datetime.now()
         
+        # Calculate processing time
+        end_time = datetime.now()
+        processing_seconds = (end_time - start_time).total_seconds()
+        essay.processing_time = processing_seconds
+        
         db.commit()
-        print("Essay graded successfully!")
+        logger.info(f"Essay graded successfully in {processing_seconds:.2f} seconds!")
         
     except Exception as e:
-        print(f"ERROR: {str(e)}")
+        logger.error(f"ERROR: {str(e)}")
         import traceback
         traceback.print_exc()
         essay.status = "failed"
@@ -236,7 +246,6 @@ def get_essay(
     
     return essay
 
-
 @router.delete("/{essay_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_essay(
     essay_id: int,
@@ -265,8 +274,9 @@ def delete_essay(
     try:
         if os.path.exists(essay.file_path):
             os.remove(essay.file_path)
+            logger.info(f"Deleted file: {essay.file_path}")
     except Exception as e:
-        print(f"Error deleting file: {e}")
+        logger.error(f"Error deleting file: {e}")
     
     # Delete from database
     db.delete(essay)
@@ -276,9 +286,9 @@ def delete_essay(
 
 @router.get("/export")
 def export_essays(
-    format: str = "csv",  # "csv" or "excel"
-    status: Optional[str] = None,  # filter by status
-    from_date: Optional[str] = None,  # filter by date
+    format: str = "csv",
+    status_filter: Optional[str] = None,
+    from_date: Optional[str] = None,
     to_date: Optional[str] = None,
     db: Session = Depends(dependencies.get_db),
     current_user: User = Depends(dependencies.get_current_active_user)
@@ -289,8 +299,8 @@ def export_essays(
     query = db.query(Essay).filter(Essay.user_id == current_user.id)
     
     # Apply filters
-    if status:
-        query = query.filter(Essay.status == status)
+    if status_filter:
+        query = query.filter(Essay.status == status_filter)
     
     if from_date:
         query = query.filter(Essay.uploaded_at >= from_date)
@@ -313,6 +323,7 @@ def export_essays(
             "total_score": essay.total_score,
             "criteria_scores": essay.criteria_scores,
             "feedback": essay.feedback,
+            "processing_time": getattr(essay, 'processing_time', None),
             "extracted_text": essay.extracted_text[:500] + "..." if essay.extracted_text and len(essay.extracted_text) > 500 else essay.extracted_text
         })
     
@@ -349,7 +360,8 @@ def export_selected_essays(
             "status": essay.status,
             "total_score": essay.total_score,
             "criteria_scores": essay.criteria_scores,
-            "feedback": essay.feedback
+            "feedback": essay.feedback,
+            "processing_time": getattr(essay, 'processing_time', None)
         })
     
     return generate_report(essays_data, format)

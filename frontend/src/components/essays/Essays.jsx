@@ -28,6 +28,7 @@ const Essays = () => {
   });
   const [uploadProgress, setUploadProgress] = useState(null);
   const [selectedFileName, setSelectedFileName] = useState('');
+  const [processingId, setProcessingId] = useState(null); // Track which essay is being processed
 
   useEffect(() => {
     fetchData();
@@ -59,53 +60,48 @@ const Essays = () => {
     }
   };
 
- const handleUpload = async (e) => {
-  e.preventDefault();
-  
-  console.log('Uploading with:', {
-    file: uploadData.file?.name,
-    rubric_id: uploadData.rubric_id
-  });
-  
-  if (!uploadData.file || !uploadData.rubric_id) {
-    setError('Please select a file and rubric');
-    return;
-  }
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    
+    if (!uploadData.file || !uploadData.rubric_id) {
+      setError('Please select a file and rubric');
+      return;
+    }
 
-  try {
-    setUploadProgress(0);
-    const formData = new FormData();
-    formData.append('file', uploadData.file);
-    formData.append('rubric_id', uploadData.rubric_id);
-    
-    const response = await essays.upload(uploadData.file, uploadData.rubric_id);
-    console.log('Upload response:', response.data);
-    
-    setUploadProgress(100);
-    setShowUploadModal(false);
-    setUploadData({ file: null, rubric_id: '' });
-    setSelectedFileName('');
-    
-    await fetchData();
-    setSuccess('Essay uploaded successfully!');
-    setTimeout(() => setSuccess(''), 3000);
-    
-  } catch (err) {
-    console.error('Upload error:', err);
-    setError('Upload failed: ' + (err.response?.data?.detail || err.message));
-  } finally {
-    setUploadProgress(null);
-  }
-};
+    try {
+      setUploadProgress(0);
+      const response = await essays.upload(uploadData.file, uploadData.rubric_id);
+      setUploadProgress(100);
+      setShowUploadModal(false);
+      setUploadData({ file: null, rubric_id: '' });
+      setSelectedFileName('');
+      
+      await fetchData();
+      setSuccess('Essay uploaded successfully!');
+      setTimeout(() => setSuccess(''), 3000);
+      
+    } catch (err) {
+      setError('Upload failed: ' + (err.response?.data?.detail || err.message));
+    } finally {
+      setUploadProgress(null);
+    }
+  };
 
   const handleProcess = async (essayId) => {
+    setProcessingId(essayId); // Show loading indicator
+    setError(null);
+    setSuccess('');
+    
     try {
       await essays.process(essayId);
-      setSuccess('Essay processing started!');
+      setSuccess(`Essay processed successfully!`);
       setTimeout(() => setSuccess(''), 3000);
-      fetchData();
+      await fetchData();
     } catch (err) {
-      setError('Failed to process essay');
+      setError('Failed to process essay: ' + (err.response?.data?.detail || err.message));
+      console.error(err);
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -191,7 +187,7 @@ const Essays = () => {
       case 'graded':
         return <CheckCircleIcon className="h-5 w-5 text-green-500" />;
       case 'processing':
-        return <ClockIcon className="h-5 w-5 text-yellow-500" />;
+        return <ClockIcon className="h-5 w-5 text-yellow-500 animate-pulse" />;
       case 'failed':
         return <XCircleIcon className="h-5 w-5 text-red-500" />;
       default:
@@ -216,12 +212,9 @@ const Essays = () => {
             </label>
             <select
               value={uploadData.rubric_id}
-              onChange={(e) => {
-    console.log('Selected rubric ID:', e.target.value);
-    setUploadData(prev => ({ ...prev, rubric_id: e.target.value }));
-  }}
-  className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
-  required
+              onChange={(e) => setUploadData(prev => ({ ...prev, rubric_id: e.target.value }))}
+              className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500"
+              required
             >
               <option value="">Choose a rubric...</option>
               {rubricsList.map(rubric => (
@@ -268,13 +261,16 @@ const Essays = () => {
 
           {uploadProgress !== null && (
             <div className="mb-4">
+              <div className="flex justify-between text-xs text-gray-500 mb-1">
+                <span>Uploading...</span>
+                <span>{uploadProgress}%</span>
+              </div>
               <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                 <div 
                   className="h-full bg-blue-600 rounded-full transition-all duration-300"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
-              <p className="text-xs text-center text-gray-500 mt-1">{uploadProgress}% uploaded</p>
             </div>
           )}
 
@@ -475,11 +471,11 @@ const Essays = () => {
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 text-xs rounded-full ${
                       essay.status === 'graded' ? 'bg-green-100 text-green-800' :
-                      essay.status === 'processing' ? 'bg-yellow-100 text-yellow-800' :
+                      essay.status === 'processing' ? 'bg-yellow-100 text-yellow-800 animate-pulse' :
                       essay.status === 'failed' ? 'bg-red-100 text-red-800' :
                       'bg-gray-100 text-gray-800'
                     }`}>
-                      {essay.status}
+                      {essay.status === 'processing' ? 'Processing...' : essay.status}
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm font-medium">
@@ -496,9 +492,22 @@ const Essays = () => {
                     {essay.status === 'uploaded' && (
                       <button
                         onClick={() => handleProcess(essay.id)}
-                        className="text-green-600 hover:text-green-900 font-medium"
+                        disabled={processingId === essay.id}
+                        className={`text-green-600 hover:text-green-900 font-medium ${
+                          processingId === essay.id ? 'opacity-50 cursor-not-allowed' : ''
+                        }`}
                       >
-                        Grade Now
+                        {processingId === essay.id ? (
+                          <span className="flex items-center">
+                            <svg className="animate-spin h-4 w-4 mr-1" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            </svg>
+                            Grading...
+                          </span>
+                        ) : (
+                          'Grade Now'
+                        )}
                       </button>
                     )}
                     <Link
