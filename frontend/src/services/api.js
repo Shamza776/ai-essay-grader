@@ -50,6 +50,27 @@ export const rubrics = {
   delete: (id) => api.delete(`/rubrics/${id}`),
 };
 
+// export const essays = {
+//   getAll: () => api.get('/essays/'),
+//   getOne: (id) => api.get(`/essays/${id}`),
+//   upload: (file, rubricId) => {
+//     const formData = new FormData();
+//     formData.append('file', file);
+//     formData.append('rubric_id', rubricId);
+//     return api.post('/essays/upload', formData, {
+//       headers: { 'Content-Type': 'multipart/form-data' },
+//     });
+//   },
+//   process: (id) => api.post(`/essays/${id}/process`),
+//   delete: (id) => api.delete(`/essays/${id}`),
+//   export: (format = 'csv', status = null) => {
+//     let url = `/essays/export?format=${format}`;
+//     if (status) url += `&status=${status}`;
+//     return api.get(url, { responseType: 'blob' });
+//   },
+//   batchExport: (essayIds, format = 'csv') => 
+//     api.post(`/essays/batch/export?format=${format}`, essayIds, { responseType: 'blob' }),
+// };
 export const essays = {
   getAll: () => api.get('/essays/'),
   getOne: (id) => api.get(`/essays/${id}`),
@@ -64,8 +85,8 @@ export const essays = {
   process: (id) => api.post(`/essays/${id}/process`),
   delete: (id) => api.delete(`/essays/${id}`),
   export: (format = 'csv', status = null) => {
-    let url = `/essays/export?format=${format}`;
-    if (status) url += `&status=${status}`;
+    let url = `/essays/export-data?file_format=${format}`;  // Changed endpoint
+    if (status) url += `&status_filter=${status}`;  // Changed parameter name
     return api.get(url, { responseType: 'blob' });
   },
   batchExport: (essayIds, format = 'csv') => 

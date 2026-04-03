@@ -64,7 +64,7 @@ def export_to_excel(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
                 'Grade Date': essay.get('graded_at', ''),
                 'Status': essay.get('status', ''),
                 'Total Score': essay.get('total_score', ''),
-                'Feedback': essay.get('feedback', '')[:100] + '...' if essay.get('feedback') and len(essay['feedback']) > 100 else essay.get('feedback', '')
+                'Feedback': essay.get('feedback', '')
             })
         
         df_summary = pd.DataFrame(summary_data)
@@ -130,6 +130,18 @@ def export_to_excel(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
 
 def generate_report(essays_data: List[Dict[str, Any]], format_type: str = 'csv'):
     """Generate export in requested format"""
+    
+    if not essays_data:
+        # Return empty CSV with headers
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(['id', 'filename', 'uploaded_at', 'graded_at', 'status', 'total_score', 'feedback'])
+        output.seek(0)
+        return StreamingResponse(
+            output,
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=empty_export.csv"}
+        )
     
     if format_type.lower() == 'csv':
         return export_to_csv(essays_data)

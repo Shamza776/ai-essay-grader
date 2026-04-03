@@ -34,7 +34,7 @@ const Analytics = () => {
   const [error, setError] = useState(null);
   const [timeRange, setTimeRange] = useState(30); // days
 
-  const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
+  const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#31d9f7'];
 
   useEffect(() => {
     fetchAnalytics();
@@ -172,7 +172,7 @@ const Analytics = () => {
             />
             <StatCard
               title="Processing Time"
-              value={`${(summary.average_processing_time || 0).toFixed(1)} min`}
+              value={`${(summary.average_processing_time || 0).toFixed(1)} seconds`}
               subtitle="Average per essay"
               icon={CalendarIcon}
               color="#F59E0B"
@@ -216,7 +216,7 @@ const Analytics = () => {
             </ResponsiveContainer>
           </div>
 
-          {/* Weekly Trends */}
+          {/* Weekly Trends
           {trends.length > 0 && (
             <div className="bg-white rounded-lg shadow p-6">
               <h2 className="text-xl font-semibold mb-4">Weekly Grading Trends</h2>
@@ -233,9 +233,9 @@ const Analytics = () => {
                 </LineChart>
               </ResponsiveContainer>
             </div>
-          )}
+          )} */}
 
-          {/* Rubric Performance */}
+          {/* Rubric Performance
           {rubricStats.length > 0 && (
             <div className="bg-white rounded-lg shadow p-6">
               <h2 className="text-xl font-semibold mb-4">Rubric Performance</h2>
@@ -250,7 +250,7 @@ const Analytics = () => {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          )}
+          )} */}
 
           {/* Criterion Performance (if rubric selected) */}
           {rubricsList.length > 0 && (
@@ -377,7 +377,7 @@ const Analytics = () => {
                 <div>
                   <p className="text-sm text-gray-600">Total Processing Time</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {(summary.total_processing_time || 0).toFixed(1)} min
+                    {(summary.total_processing_time || 0).toFixed(1)} seconds
                   </p>
                 </div>
                 <div>
@@ -386,14 +386,14 @@ const Analytics = () => {
                     {((summary.total_essays || 0) / timeRange).toFixed(1)}
                   </p>
                 </div>
-                <div>
+                {/* <div>
                   <p className="text-sm text-gray-600">Success Rate</p>
                   <p className="text-2xl font-bold text-green-600">
                     {summary.total_essays ? 
                       `${((Object.values(summary.score_distribution || {}).slice(0, -1).reduce((a, b) => a + b, 0) / summary.total_essays) * 100).toFixed(1)}%` 
                       : '0%'}
                   </p>
-                </div>
+                </div> */}
               </div>
             </div>
           </div>

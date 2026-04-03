@@ -287,7 +287,7 @@ def delete_essay(
 @router.get("/export")
 def export_essays(
     format: str = "csv",
-    status_filter: Optional[str] = None,
+    status: Optional[str] = None,
     from_date: Optional[str] = None,
     to_date: Optional[str] = None,
     db: Session = Depends(dependencies.get_db),
@@ -295,21 +295,31 @@ def export_essays(
 ):
     """Export essays data to CSV or Excel"""
     
+    print(f"Export request - format: {format}, status: {status}, from_date: {from_date}, to_date: {to_date}")
+    
     # Build query
     query = db.query(Essay).filter(Essay.user_id == current_user.id)
     
-    # Apply filters
-    if status_filter:
-        query = query.filter(Essay.status == status_filter)
+    # Apply filters - only if values are provided and valid
+    if status and status != 'null' and status != 'undefined' and status != '':
+        print(f"Filtering by status: {status}")
+        query = query.filter(Essay.status == status)
     
-    if from_date:
-        query = query.filter(Essay.uploaded_at >= from_date)
+    if from_date and from_date != 'null' and from_date != 'undefined':
+        try:
+            query = query.filter(Essay.uploaded_at >= from_date)
+        except Exception as e:
+            print(f"Error parsing from_date: {e}")
     
-    if to_date:
-        query = query.filter(Essay.uploaded_at <= to_date)
+    if to_date and to_date != 'null' and to_date != 'undefined':
+        try:
+            query = query.filter(Essay.uploaded_at <= to_date)
+        except Exception as e:
+            print(f"Error parsing to_date: {e}")
     
     # Get essays
     essays = query.order_by(Essay.uploaded_at.desc()).all()
+    print(f"Found {len(essays)} essays for export")
     
     # Convert to dict for export
     essays_data = []
@@ -328,7 +338,49 @@ def export_essays(
         })
     
     # Generate export
-    return generate_report(essays_data, format)
+    try:
+        return generate_report(essays_data, format)
+    except Exception as e:
+        print(f"Error generating report: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to generate export: {str(e)}"
+        )
+    
+@router.get("/export-data")
+def export_essays_data(
+    file_format: str = "csv",
+    status_filter: Optional[str] = None,
+    db: Session = Depends(dependencies.get_db),
+    current_user: User = Depends(dependencies.get_current_active_user)
+):
+    """Export essays data to CSV or Excel"""
+    
+    print(f"Export request - format: {file_format}, status: {status_filter}")
+    
+    # Build query
+    query = db.query(Essay).filter(Essay.user_id == current_user.id)
+    
+    if status_filter and status_filter not in ['null', 'undefined', '']:
+        query = query.filter(Essay.status == status_filter)
+    
+    essays = query.order_by(Essay.uploaded_at.desc()).all()
+    print(f"Found {len(essays)} essays for export")
+    
+    essays_data = []
+    for essay in essays:
+        essays_data.append({
+            "id": essay.id,
+            "filename": essay.filename,
+            "uploaded_at": essay.uploaded_at,
+            "graded_at": essay.graded_at,
+            "status": essay.status,
+            "total_score": essay.total_score,
+            "criteria_scores": essay.criteria_scores,
+            "feedback": essay.feedback,
+        })
+    
+    return generate_report(essays_data, file_format)
 
 @router.post("/batch/export")
 def export_selected_essays(

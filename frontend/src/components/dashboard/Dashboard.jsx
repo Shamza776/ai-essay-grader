@@ -267,13 +267,13 @@ const Dashboard = () => {
           <h3 className="font-semibold mb-2">Create Rubric</h3>
           <p className="text-sm text-gray-600">Define grading criteria for your essays</p>
         </Link>
-        <Link
+        {/* <Link
           to="/essays/batch"
           className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow"
         >
           <h3 className="font-semibold mb-2">Batch Grade</h3>
           <p className="text-sm text-gray-600">Grade multiple essays at once</p>
-        </Link>
+        </Link> */}
         <Link
           to="/analytics"
           className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow"

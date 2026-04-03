@@ -309,7 +309,7 @@ const Essays = () => {
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold text-gray-900">Essays</h1>
         <div className="flex space-x-3">
-          <button
+          {/* <button
             onClick={() => handleExport('csv')}
             className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center"
           >
@@ -322,7 +322,7 @@ const Essays = () => {
           >
             <ArrowDownTrayIcon className="h-5 w-5 mr-2" />
             Export Excel
-          </button>
+          </button> */}
           <button
             onClick={() => fetchData()}
             className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 flex items-center"
@@ -330,13 +330,13 @@ const Essays = () => {
             <ArrowPathIcon className="h-5 w-5 mr-2" />
             Refresh
           </button>
-          <Link
+          {/* <Link
             to="/essays/batch"
             className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center"
           >
             <ArrowPathIcon className="h-5 w-5 mr-2" />
             Batch Process
-          </Link>
+          </Link> */}
           <button
             onClick={() => setShowUploadModal(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center"
@@ -422,9 +422,9 @@ const Essays = () => {
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 File
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Rubric
-              </th>
+              </th> */}
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Status
               </th>
@@ -465,9 +465,9 @@ const Essays = () => {
                       </span>
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">
+                  {/* <td className="px-6 py-4 text-sm text-gray-500">
                     {getRubricName(essay.rubric_id)}
-                  </td>
+                  </td> */}
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 text-xs rounded-full ${
                       essay.status === 'graded' ? 'bg-green-100 text-green-800' :
