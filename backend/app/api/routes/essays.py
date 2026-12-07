@@ -1,5 +1,6 @@
 import os
 import shutil
+import uuid
 from pathlib import Path
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
@@ -25,6 +26,7 @@ from app.schemas.essay import (
 from app.core.config import settings
 
 # Import services
+from app.services.ocr_service import extract_text_from_file
 from app.services.processing import process_essay_record
 
 # Set up logging
@@ -74,26 +76,36 @@ async def upload_essay(
                 detail=f"File type not allowed. Allowed: {allowed_extensions}"
             )
         
-        # Save file
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        safe_filename = f"{current_user.id}_{timestamp}_{file.filename}"
-        file_path = UPLOAD_DIR / safe_filename
-        
-        logger.info(f"Saving to: {file_path}")
-        
-        # Save file
+        # Save under a generated name (never trust the client's filename as a path)
+        file_path = UPLOAD_DIR / f"{current_user.id}_{uuid.uuid4().hex}{file_ext}"
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-        
-        # Get file size
+
         file_size = os.path.getsize(file_path)
-        logger.info(f"File saved, size: {file_size} bytes")
-        
+        if file_size > settings.MAX_FILE_SIZE:
+            os.remove(file_path)
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File is larger than {settings.MAX_FILE_SIZE // (1024 * 1024)} MB"
+            )
+
+        # Extract text now so nothing depends on the file surviving on disk
+        # (free hosts wipe local storage on restart). If extraction fails here,
+        # it is retried when the essay is processed.
+        extracted_text = None
+        try:
+            extracted_text = extract_text_from_file(str(file_path))
+        except Exception as e:
+            logger.warning(f"Text extraction at upload failed, will retry on processing: {e}")
+        if extracted_text and extracted_text.strip():
+            os.remove(file_path)
+
         # Create database record
         db_essay = Essay(
             filename=file.filename,
             file_path=str(file_path),
             file_size=file_size,
+            extracted_text=extracted_text if extracted_text and extracted_text.strip() else None,
             status="uploaded",
             user_id=current_user.id,
             rubric_id=rubric_id

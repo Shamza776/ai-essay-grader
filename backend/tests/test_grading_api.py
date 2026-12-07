@@ -131,3 +131,29 @@ def test_excel_export_includes_review_columns(client, auth_headers, fake_llm):
     r = client.get("/api/essays/export-data?file_format=excel", headers=auth_headers)
     df = pd.read_excel(io.BytesIO(r.content), sheet_name="Summary")
     assert {"Max Score", "Grading Mode", "Review Status"} <= set(df.columns)
+
+
+def test_upload_extracts_text_and_ignores_client_path(client, auth_headers):
+    import os
+    rid = make_rubric(client, auth_headers)
+    eid = upload(client, auth_headers, rid, name="../../evil.txt")
+    essay = client.get(f"/api/essays/{eid}", headers=auth_headers).json()
+    assert essay["extracted_text"].startswith("Name:")
+    assert "evil" not in essay["file_path"] and not os.path.exists(essay["file_path"])
+
+
+def test_daily_ai_limit(client, auth_headers, fake_llm, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "AI_DAILY_LIMIT_PER_USER", 1)
+    fake_llm.scores = [{"Argument": 5, "Evidence": 5}]
+    rid = make_rubric(client, auth_headers, mode="ai")
+    upload_and_grade(client, auth_headers, rid)
+    eid = upload(client, auth_headers, rid)
+    r = client.post(f"/api/essays/{eid}/process", headers=auth_headers)
+    assert r.status_code == 500 and "Daily AI grading limit" in r.json()["detail"]
+
+
+def test_postgres_url_normalised():
+    from app.core.database import _normalise_url
+    assert _normalise_url("postgres://u:p@h/db") == "postgresql://u:p@h/db"
+    assert _normalise_url("sqlite:///x.db") == "sqlite:///x.db"

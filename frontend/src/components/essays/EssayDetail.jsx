@@ -52,7 +52,7 @@ const CriterionCard = ({ c }) => {
 
       {(c.missing_keywords?.length > 0 || c.missed_points?.length > 0) && (
         <p className="text-xs text-gray-600 mt-2">
-          Not found: {[...(c.missing_keywords || []), ...(c.missed_points || [])].join('; ')}
+          Not found: {[...(c.missing_keywords || []), ...(c.missed_points || [])].map((k) => k.replaceAll('|', ' / ')).join('; ')}
         </p>
       )}
     </div>

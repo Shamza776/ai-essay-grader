@@ -113,13 +113,16 @@ def get_analytics_summary(
         else:
             distribution["below_40"] += 1
     
+    timings = [e.processing_time for e in essays if e.processing_time is not None]
+
     return {
         "total_essays": len(essays),
         "average_score": round(avg_score, 2),
         "highest_score": max(scores) if scores else 0,
         "lowest_score": min(scores) if scores else 0,
-        "total_processing_time": round(sum((e.graded_at - e.uploaded_at).total_seconds() for e in essays if e.graded_at and e.graded_at > e.uploaded_at) / 60, 2),
-        "average_processing_time": round(sum((e.graded_at - e.uploaded_at).total_seconds() / 60 for e in essays if e.graded_at) / len(essays), 2) if essays else 0,
+        # Seconds spent grading (stored per essay), not upload-to-grade wall time
+        "total_processing_time": round(sum(timings), 2),
+        "average_processing_time": round(sum(timings) / len(timings), 2) if timings else 0,
         "scores_by_rubric": rubric_scores,
         "daily_submissions": daily_list,
         "score_distribution": distribution

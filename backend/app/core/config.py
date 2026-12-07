@@ -1,4 +1,4 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     # Database
@@ -28,9 +28,10 @@ class Settings(BaseSettings):
     AI_TEMPERATURE: float = 0.5   # some variation so passes can reveal uncertainty
     # Flag a criterion for review when scores differ by more than this share of its max
     DISAGREEMENT_THRESHOLD: float = 0.2
+    # Cap AI-graded essays per user per 24h so a public demo can't exhaust the API quota (0 = no cap)
+    AI_DAILY_LIMIT_PER_USER: int = 30
     
-    class Config:
-        env_file = ".env"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
     def cors_origins_list(self) -> list[str]:
