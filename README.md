@@ -4,9 +4,11 @@
 
 Grade student essays against **your own rubric**, using a deterministic marking scheme, an AI model, or both. The AI's bias is kept in check by anonymising essays, requiring quoted evidence and running independent passes. Disagreements are flagged, and the teacher always approves the final mark.
 
-**Live demo:** _coming soon_. Click **Try the demo** on the login page; no sign-up needed.
+**Live demo:** [ai-essay-grader-five.vercel.app](https://ai-essay-grader-five.vercel.app). Click **Try the demo** on the login page; no sign-up needed. The API runs on Render's free tier, so the first request after a quiet spell can take about a minute while it wakes up.
 
-![Graded essay with per-criterion scores and the teacher review panel](docs/screenshots/essay-scheme.png)
+![An essay graded live by Gemini in hybrid mode: three AI passes per criterion, quoted evidence, the marking-scheme score alongside, and a flag where the two disagree](docs/screenshots/essay-hybrid.png)
+
+_A real hybrid grade from the live demo. The AI's three passes agreed with each other, but on Counter-argument it gave 6 where the marking scheme gave 2.5, so the essay is flagged for the teacher._
 
 ## Features
 
@@ -61,6 +63,8 @@ The live demo uses Google Gemini (`gemini-3.5-flash`, falling back to `gemini-3.
 | ![Rubric builder](docs/screenshots/rubric-builder.png) | ![Essay list](docs/screenshots/essays.png) |
 | **Dashboard** | **Analytics** |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Analytics](docs/screenshots/analytics.png) |
+| **Scheme-only grade** | |
+| ![Essay graded by the marking scheme alone](docs/screenshots/essay-scheme.png) | |
 
 ## Run it locally
 
