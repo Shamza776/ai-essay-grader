@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
@@ -22,6 +22,12 @@ class EssayStatus(BaseModel):
     uploaded_at: datetime
     graded_at: Optional[datetime] = None
     total_score: Optional[float] = None
+    rubric_id: Optional[int] = None
+    grading_mode: Optional[str] = None
+    needs_review: Optional[bool] = None
+    reviewed_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
 
 # Full essay response (including results)
 class EssayResponse(EssayBase):
@@ -35,9 +41,29 @@ class EssayResponse(EssayBase):
     user_id: int
     uploaded_at: datetime
     graded_at: Optional[datetime]
-    
-    class Config:
-        from_attributes = True
+    error_message: Optional[str] = None
+    extracted_text: Optional[str] = None
+    grading_mode: Optional[str] = None
+    grading_details: Optional[Dict[str, Any]] = None
+    needs_review: Optional[bool] = None
+    review_reasons: Optional[List[str]] = None
+    reviewed_at: Optional[datetime] = None
+    teacher_comment: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CriterionOverride(BaseModel):
+    criterion: str
+    score: float = Field(ge=0)
+
+
+class EssayReview(BaseModel):
+    """Teacher's decision on a graded essay."""
+    criteria_scores: Optional[List[CriterionOverride]] = None  # omit to accept the proposed scores
+    feedback: Optional[str] = None
+    teacher_comment: Optional[str] = None
+    approve: bool = True
 
 # Grading request
 class GradeRequest(BaseModel):

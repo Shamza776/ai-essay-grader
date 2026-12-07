@@ -11,7 +11,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="AI Essay Grader API",
-    description="Grade essays automatically using transformer models",
+    description="Grade essays against a teacher's rubric with a marking scheme, an AI model, or both",
     version="1.0.0"
 )
 
@@ -40,4 +40,4 @@ def root():
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy", "model": settings.EMBEDDING_MODEL}
+    return {"status": "healthy", "ai_enabled": bool(settings.LLM_API_KEY), "model": settings.LLM_MODEL}

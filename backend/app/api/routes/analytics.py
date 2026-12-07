@@ -11,6 +11,14 @@ from app.models.rubric import Rubric
 
 router = APIRouter()
 
+
+def pct(essay) -> float | None:
+    """Score as a percentage of the rubric's maximum, so rubrics of any size compare fairly."""
+    if essay.total_score is None:
+        return None
+    max_total = sum(float(c.get("max_score") or 0) for c in (essay.criteria_scores or []))
+    return round(essay.total_score / max_total * 100, 2) if max_total else None
+
 @router.get("/summary")
 def get_analytics_summary(
     db: Session = Depends(dependencies.get_db),
@@ -45,7 +53,7 @@ def get_analytics_summary(
         }
     
     # Calculate statistics
-    scores = [e.total_score for e in essays if e.total_score is not None]
+    scores = [pct(e) for e in essays if pct(e) is not None]
     avg_score = sum(scores) / len(scores) if scores else 0
     
     # Scores by rubric
@@ -59,8 +67,8 @@ def get_analytics_summary(
                 "scores": []
             }
         rubric_scores[rubric_id]["count"] += 1
-        rubric_scores[rubric_id]["total"] += essay.total_score or 0
-        rubric_scores[rubric_id]["scores"].append(essay.total_score or 0)
+        rubric_scores[rubric_id]["total"] += pct(essay) or 0
+        rubric_scores[rubric_id]["scores"].append(pct(essay) or 0)
     
     # Calculate averages by rubric
     for rubric_id, data in rubric_scores.items():
@@ -182,7 +190,7 @@ def get_rubric_analytics(
     return {
         "rubric_title": rubric.title,
         "total_essays": len(essays),
-        "average_score": round(sum(e.total_score for e in essays) / len(essays), 2),
+        "average_score": round(sum(pct(e) or 0 for e in essays) / len(essays), 2),
         "criterion_performance": criterion_performance
     }
 
@@ -216,9 +224,9 @@ def get_grading_trends(
             }
         
         weekly_data[week]["count"] += 1
-        if essay.total_score:
-            weekly_data[week]["total_score"] += essay.total_score
-            weekly_data[week]["scores"].append(essay.total_score)
+        if pct(essay) is not None:
+            weekly_data[week]["total_score"] += pct(essay)
+            weekly_data[week]["scores"].append(pct(essay))
     
     # Calculate averages
     result = []

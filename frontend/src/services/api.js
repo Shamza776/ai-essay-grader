@@ -63,6 +63,7 @@ export const essays = {
     });
   },
   process: (id) => api.post(`/essays/${id}/process`),
+  review: (id, data) => api.put(`/essays/${id}/review`, data),
   delete: (id) => api.delete(`/essays/${id}`),
   export: (format = 'csv', status = null) => {
     let url = `/essays/export-data?file_format=${format}`;  // Changed endpoint

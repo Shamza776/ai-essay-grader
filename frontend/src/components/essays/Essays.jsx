@@ -477,10 +477,16 @@ const Essays = () => {
                     }`}>
                       {essay.status === 'processing' ? 'Processing...' : essay.status}
                     </span>
+                    {essay.status === 'graded' && essay.needs_review && (
+                      <span className="ml-2 px-2 py-1 text-xs rounded-full bg-amber-100 text-amber-800">Needs review</span>
+                    )}
+                    {essay.status === 'graded' && essay.reviewed_at && (
+                      <span className="ml-2 px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">Approved</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-sm font-medium">
-                    {essay.total_score ? (
-                      <span className="text-blue-600">{essay.total_score.toFixed(1)}%</span>
+                    {essay.total_score !== null && essay.total_score !== undefined ? (
+                      <span className="text-blue-600">{Number(essay.total_score).toFixed(1).replace(/\.0$/, '')}</span>
                     ) : (
                       <span className="text-gray-400">-</span>
                     )}
