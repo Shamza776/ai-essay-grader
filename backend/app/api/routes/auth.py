@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from datetime import timedelta
 
 from app.api import dependencies
+from app.core.config import settings
 from app.core.security import verify_password, get_password_hash, create_access_token
 from app.models.user import User
 from app.schemas.user import UserCreate, User as UserSchema
@@ -73,7 +74,7 @@ def login(
         )
     
     # Create access token
-    access_token_expires = timedelta(minutes=30)  # You can get this from settings
+    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
         data={"sub": str(user.id)}, expires_delta=access_token_expires
     )

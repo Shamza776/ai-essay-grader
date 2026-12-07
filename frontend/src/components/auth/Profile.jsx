@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { auth } from '../../services/api';
 import {
   UserCircleIcon,
   EnvelopeIcon,
@@ -77,7 +76,7 @@ const Profile = () => {
       // TODO: Add update profile API endpoint
       await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
       setSuccess('Profile updated successfully!');
-    } catch (err) {
+    } catch {
       setError('Failed to update profile');
     } finally {
       setLoading(false);
@@ -110,7 +109,7 @@ const Profile = () => {
         new_password: '',
         confirm_password: '',
       });
-    } catch (err) {
+    } catch {
       setError('Failed to change password');
     } finally {
       setLoading(false);
@@ -127,7 +126,7 @@ const Profile = () => {
       // TODO: Add save preferences API endpoint
       await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate API call
       setSuccess('Preferences saved successfully!');
-    } catch (err) {
+    } catch {
       setError('Failed to save preferences');
     } finally {
       setLoading(false);

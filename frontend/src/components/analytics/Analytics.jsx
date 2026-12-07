@@ -81,7 +81,7 @@ const Analytics = () => {
     try {
       const response = await analytics.getRubricStats(rubricId);
       setSelectedRubric(response.data);
-    } catch (err) {
+    } catch {
       setError('Failed to load rubric details');
     }
   };

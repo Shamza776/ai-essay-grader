@@ -24,8 +24,7 @@ from app.schemas.essay import (
 from app.core.config import settings
 
 # Import services
-from app.services.ocr_service import extract_text_from_file
-from app.services.grading_service import grade_essay
+from app.services.processing import process_essay_record
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -129,77 +128,22 @@ async def process_essay(
     db: Session = Depends(dependencies.get_db),
     current_user: User = Depends(dependencies.get_current_active_user)
 ):
-    """Process essay: OCR and grading"""
-    
-    start_time = datetime.now()
-    logger.info(f"\n=== PROCESSING ESSAY {essay_id} ===")
-    
+    """Process essay: text extraction and grading"""
     essay = db.query(Essay).filter(Essay.id == essay_id).first()
-    
     if not essay:
         raise HTTPException(status_code=404, detail="Essay not found")
-    
     if essay.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
-    
-    logger.info(f"Essay found: {essay.filename}")
-    logger.info(f"Rubric ID: {essay.rubric_id}")
-    logger.info(f"Status: {essay.status}")
-    
-    # Check if rubric exists
+
     rubric = db.query(Rubric).filter(Rubric.id == essay.rubric_id).first()
     if not rubric:
-        logger.error(f"ERROR: Rubric {essay.rubric_id} not found!")
-        raise HTTPException(
-            status_code=404,
-            detail=f"Rubric {essay.rubric_id} not found"
-        )
-    
-    logger.info(f"Rubric found: {rubric.title}")
-    
-    # Update status to processing
-    essay.status = "processing"
-    db.commit()
-    
+        raise HTTPException(status_code=404, detail=f"Rubric {essay.rubric_id} not found")
+
     try:
-        # Step 1: Extract text using OCR
-        logger.info("Extracting text from file...")
-        extracted_text = extract_text_from_file(essay.file_path)
-        essay.extracted_text = extracted_text
-        logger.info(f"Extracted {len(extracted_text)} characters")
-        
-        # Step 2: Grade the essay
-        logger.info("Grading essay...")
-        grading_result = await grade_essay(essay.id, db)
-        logger.info(f"Grading result: {grading_result}")
-        
-        # Step 3: Update essay with results
-        essay.total_score = grading_result["total_score"]
-        essay.criteria_scores = grading_result["criteria_scores"]
-        essay.feedback = grading_result["feedback"]
-        essay.status = "graded"
-        essay.graded_at = datetime.now()
-        
-        # Calculate processing time
-        end_time = datetime.now()
-        processing_seconds = (end_time - start_time).total_seconds()
-        essay.processing_time = processing_seconds
-        
-        db.commit()
-        logger.info(f"Essay graded successfully in {processing_seconds:.2f} seconds!")
-        
+        await process_essay_record(essay, db)
     except Exception as e:
-        logger.error(f"ERROR: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        essay.status = "failed"
-        essay.error_message = str(e)
-        db.commit()
-        raise HTTPException(
-            status_code=500,
-            detail=f"Processing failed: {str(e)}"
-        )
-    
+        raise HTTPException(status_code=500, detail=f"Processing failed: {str(e)}")
+
     return essay
 
 @router.get("/", response_model=List[EssayStatus])
@@ -219,70 +163,6 @@ def get_my_essays(
         .all()
     
     return essays
-
-@router.get("/{essay_id}", response_model=EssayResponse)
-def get_essay(
-    essay_id: int,
-    db: Session = Depends(dependencies.get_db),
-    current_user: User = Depends(dependencies.get_current_active_user)
-):
-    """Get detailed essay information including results"""
-    
-    essay = db.query(Essay)\
-        .filter(Essay.id == essay_id)\
-        .first()
-    
-    if not essay:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essay not found"
-        )
-    
-    if essay.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to view this essay"
-        )
-    
-    return essay
-
-@router.delete("/{essay_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_essay(
-    essay_id: int,
-    db: Session = Depends(dependencies.get_db),
-    current_user: User = Depends(dependencies.get_current_active_user)
-):
-    """Delete an essay"""
-    
-    essay = db.query(Essay)\
-        .filter(Essay.id == essay_id)\
-        .first()
-    
-    if not essay:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Essay not found"
-        )
-    
-    if essay.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized"
-        )
-    
-    # Delete file from disk
-    try:
-        if os.path.exists(essay.file_path):
-            os.remove(essay.file_path)
-            logger.info(f"Deleted file: {essay.file_path}")
-    except Exception as e:
-        logger.error(f"Error deleting file: {e}")
-    
-    # Delete from database
-    db.delete(essay)
-    db.commit()
-    
-    return None
 
 @router.get("/export")
 def export_essays(
@@ -417,3 +297,69 @@ def export_selected_essays(
         })
     
     return generate_report(essays_data, format)
+
+
+# Routes with a path parameter go last so fixed paths like /export match first.
+@router.get("/{essay_id}", response_model=EssayResponse)
+def get_essay(
+    essay_id: int,
+    db: Session = Depends(dependencies.get_db),
+    current_user: User = Depends(dependencies.get_current_active_user)
+):
+    """Get detailed essay information including results"""
+    
+    essay = db.query(Essay)\
+        .filter(Essay.id == essay_id)\
+        .first()
+    
+    if not essay:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Essay not found"
+        )
+    
+    if essay.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to view this essay"
+        )
+    
+    return essay
+
+@router.delete("/{essay_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_essay(
+    essay_id: int,
+    db: Session = Depends(dependencies.get_db),
+    current_user: User = Depends(dependencies.get_current_active_user)
+):
+    """Delete an essay"""
+    
+    essay = db.query(Essay)\
+        .filter(Essay.id == essay_id)\
+        .first()
+    
+    if not essay:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Essay not found"
+        )
+    
+    if essay.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized"
+        )
+    
+    # Delete file from disk
+    try:
+        if os.path.exists(essay.file_path):
+            os.remove(essay.file_path)
+            logger.info(f"Deleted file: {essay.file_path}")
+    except Exception as e:
+        logger.error(f"Error deleting file: {e}")
+    
+    # Delete from database
+    db.delete(essay)
+    db.commit()
+    
+    return None
