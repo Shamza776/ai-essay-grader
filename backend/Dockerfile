@@ -15,7 +15,8 @@ COPY app ./app
 COPY scripts ./scripts
 COPY sample_essays ./sample_essays
 
-RUN useradd --create-home appuser && mkdir -p uploads && chown appuser uploads
+# Writable app dir so the SQLite fallback and uploads work without DATABASE_URL
+RUN useradd --create-home appuser && mkdir -p uploads && chown -R appuser /app
 USER appuser
 
 EXPOSE 8000
