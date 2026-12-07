@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import List
-import asyncio
 from datetime import datetime
 
 from app.api import dependencies
@@ -9,7 +8,9 @@ from app.models.user import User
 from app.models.batch import BatchJob as BatchJobModel
 from app.models.essay import Essay
 from app.schemas.batch import BatchCreate, BatchStatus, BatchJob
-from app.services.grading_service import grade_essay
+from app.core.database import SessionLocal
+from app.models.rubric import Rubric
+from app.services.processing import process_essay_record
 
 router = APIRouter()
 
@@ -34,6 +35,13 @@ async def create_batch_job(
             detail="One or more essays not found or not owned by you"
         )
     
+    rubric = db.query(Rubric).filter(
+        Rubric.id == batch_data.rubric_id,
+        Rubric.user_id == current_user.id
+    ).first()
+    if not rubric:
+        raise HTTPException(status_code=404, detail="Rubric not found")
+
     # Create batch job
     db_batch = BatchJobModel(
         essay_ids=batch_data.essay_ids,
@@ -47,7 +55,7 @@ async def create_batch_job(
     db.refresh(db_batch)
     
     # Start processing in background
-    background_tasks.add_task(process_batch, db_batch.id, db)
+    background_tasks.add_task(process_batch, db_batch.id)
     
     return db_batch
 
@@ -117,53 +125,61 @@ def get_batch_status(
     )
 
 # Background processing function
-async def process_batch(job_id: int, db: Session):
-    """Process all essays in a batch job"""
-    
-    # Get the job
-    job = db.query(BatchJobModel).filter(BatchJobModel.id == job_id).first()
-    if not job:
-        return
-    
-    # Update status
-    job.status = "processing"
-    job.started_at = datetime.now()
-    db.commit()
-    
-    results = []
-    errors = []
-    
+async def process_batch(job_id: int):
+    """Process all essays in a batch job.
+
+    Runs after the response is sent, so it opens its own DB session instead of
+    reusing the request's (which is closed by then).
+    """
+    db = SessionLocal()
     try:
+        job = db.query(BatchJobModel).filter(BatchJobModel.id == job_id).first()
+        if not job:
+            return
+
+        job.status = "processing"
+        job.started_at = datetime.now()
+        db.commit()
+
+        results = []
+        errors = []
+        total = len(job.essay_ids)
+
         for i, essay_id in enumerate(job.essay_ids):
+            essay = db.query(Essay).filter(
+                Essay.id == essay_id, Essay.user_id == job.user_id
+            ).first()
             try:
-                # Grade the essay
-                result = await grade_essay(essay_id, db)
+                if not essay:
+                    raise ValueError("Essay not found")
+                # Grade every essay in the batch against the rubric chosen for the batch
+                essay.rubric_id = job.rubric_id
+                result = await process_essay_record(essay, db)
                 results.append({
                     "essay_id": essay_id,
                     "success": True,
-                    "result": result
+                    "total_score": result["total_score"],
                 })
-                
-                # Update progress
-                job.progress = int(((i + 1) / len(job.essay_ids)) * 100)
-                db.commit()
-                
             except Exception as e:
-                errors.append({
-                    "essay_id": essay_id,
-                    "error": str(e)
-                })
-        
-        # Complete the job
+                errors.append({"essay_id": essay_id, "error": str(e)})
+
+            # Reassign so SQLAlchemy notices the JSON column changed
+            job.results = list(results)
+            job.progress = int(((i + 1) / total) * 100) if total else 100
+            db.commit()
+
         job.status = "completed" if not errors else "completed_with_errors"
-        job.results = results
-        job.error_log = errors if errors else None
+        job.error_log = errors or None
         job.completed_at = datetime.now()
         job.progress = 100
         db.commit()
-        
     except Exception as e:
-        job.status = "failed"
-        job.error_log = [{"fatal": str(e)}]
-        job.completed_at = datetime.now()
-        db.commit()
+        db.rollback()
+        job = db.query(BatchJobModel).filter(BatchJobModel.id == job_id).first()
+        if job:
+            job.status = "failed"
+            job.error_log = [{"fatal": str(e)}]
+            job.completed_at = datetime.now()
+            db.commit()
+    finally:
+        db.close()

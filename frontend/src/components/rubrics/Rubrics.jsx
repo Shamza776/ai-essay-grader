@@ -82,9 +82,6 @@ const Rubrics = () => {
     try {
       setLoading(true);
       
-      // Calculate total max score (optional, just for display)
-      const totalMaxScore = formData.criteria.reduce((sum, c) => sum + (c.max_score || 0), 0);
-      
       const rubricData = {
   title: formData.title,
   description: formData.description,

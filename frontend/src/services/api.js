@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api';
+// Set VITE_API_URL in .env (e.g. https://your-backend.onrender.com/api) for deployed builds
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -35,7 +36,7 @@ api.interceptors.response.use(
 
 export const auth = {
   login: (username, password) => 
-    api.post('/auth/login', `username=${username}&password=${password}`, {
+    api.post('/auth/login', new URLSearchParams({ username, password }), {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
     }),
   register: (userData) => api.post('/auth/register', userData),
@@ -50,27 +51,6 @@ export const rubrics = {
   delete: (id) => api.delete(`/rubrics/${id}`),
 };
 
-// export const essays = {
-//   getAll: () => api.get('/essays/'),
-//   getOne: (id) => api.get(`/essays/${id}`),
-//   upload: (file, rubricId) => {
-//     const formData = new FormData();
-//     formData.append('file', file);
-//     formData.append('rubric_id', rubricId);
-//     return api.post('/essays/upload', formData, {
-//       headers: { 'Content-Type': 'multipart/form-data' },
-//     });
-//   },
-//   process: (id) => api.post(`/essays/${id}/process`),
-//   delete: (id) => api.delete(`/essays/${id}`),
-//   export: (format = 'csv', status = null) => {
-//     let url = `/essays/export?format=${format}`;
-//     if (status) url += `&status=${status}`;
-//     return api.get(url, { responseType: 'blob' });
-//   },
-//   batchExport: (essayIds, format = 'csv') => 
-//     api.post(`/essays/batch/export?format=${format}`, essayIds, { responseType: 'blob' }),
-// };
 export const essays = {
   getAll: () => api.get('/essays/'),
   getOne: (id) => api.get(`/essays/${id}`),

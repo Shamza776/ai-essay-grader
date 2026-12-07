@@ -10,6 +10,52 @@ import {
   ArrowDownIcon,
 } from '@heroicons/react/24/outline';
 
+const StatCard = ({ title, value, icon: Icon, color, subtitle }) => (
+  <div className="bg-white rounded-lg shadow p-6">
+    <div className="flex items-center justify-between">
+      <div>
+        <p className="text-sm text-gray-600 mb-1">{title}</p>
+        <p className="text-3xl font-bold" style={{ color }}>{value}</p>
+        {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
+      </div>
+      <div className="p-3 rounded-full" style={{ backgroundColor: color + '20' }}>
+        <Icon className="h-8 w-8" style={{ color }} />
+      </div>
+    </div>
+  </div>
+);
+
+const RecentEssayRow = ({ essay }) => (
+  <tr className="hover:bg-gray-50">
+    <td className="px-6 py-4 whitespace-nowrap">
+      <div className="text-sm font-medium text-gray-900">{essay.filename}</div>
+      <div className="text-xs text-gray-500">
+        {new Date(essay.uploaded_at).toLocaleDateString()}
+      </div>
+    </td>
+    <td className="px-6 py-4 whitespace-nowrap">
+      <span className={`px-2 py-1 text-xs rounded-full ${
+        essay.status === 'graded' ? 'bg-green-100 text-green-800' :
+        essay.status === 'processing' ? 'bg-yellow-100 text-yellow-800' :
+        'bg-gray-100 text-gray-800'
+      }`}>
+        {essay.status}
+      </span>
+    </td>
+    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+      {essay.total_score ? `${essay.total_score.toFixed(1)}%` : '-'}
+    </td>
+    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+      <Link 
+        to={`/essays?id=${essay.id}`} 
+        className="text-blue-600 hover:text-blue-900"
+      >
+        View
+      </Link>
+    </td>
+  </tr>
+);
+
 const Dashboard = () => {
   const [stats, setStats] = useState({
     totalEssays: 0,
@@ -22,10 +68,6 @@ const Dashboard = () => {
     loading: true,
     error: null
   });
-
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
 
   const fetchDashboardData = async () => {
     try {
@@ -71,51 +113,11 @@ const Dashboard = () => {
     }
   };
 
-  const StatCard = ({ title, value, icon: Icon, color, subtitle }) => (
-    <div className="bg-white rounded-lg shadow p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-gray-600 mb-1">{title}</p>
-          <p className="text-3xl font-bold" style={{ color }}>{value}</p>
-          {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
-        </div>
-        <div className="p-3 rounded-full" style={{ backgroundColor: color + '20' }}>
-          <Icon className="h-8 w-8" style={{ color }} />
-        </div>
-      </div>
-    </div>
-  );
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch on mount
+    fetchDashboardData();
+  }, []);
 
-  const RecentEssayRow = ({ essay }) => (
-    <tr className="hover:bg-gray-50">
-      <td className="px-6 py-4 whitespace-nowrap">
-        <div className="text-sm font-medium text-gray-900">{essay.filename}</div>
-        <div className="text-xs text-gray-500">
-          {new Date(essay.uploaded_at).toLocaleDateString()}
-        </div>
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap">
-        <span className={`px-2 py-1 text-xs rounded-full ${
-          essay.status === 'graded' ? 'bg-green-100 text-green-800' :
-          essay.status === 'processing' ? 'bg-yellow-100 text-yellow-800' :
-          'bg-gray-100 text-gray-800'
-        }`}>
-          {essay.status}
-        </span>
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-        {essay.total_score ? `${essay.total_score.toFixed(1)}%` : '-'}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-        <Link 
-          to={`/essays?id=${essay.id}`} 
-          className="text-blue-600 hover:text-blue-900"
-        >
-          View
-        </Link>
-      </td>
-    </tr>
-  );
 
   if (stats.loading) {
     return (

@@ -14,7 +14,6 @@ const EssayDetail = () => {
   const [rubric, setRubric] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showFeedback, setShowFeedback] = useState(true);
 
   useEffect(() => {
     fetchEssayDetails();
@@ -44,7 +43,7 @@ const EssayDetail = () => {
     try {
       await essays.process(id);
       fetchEssayDetails();
-    } catch (err) {
+    } catch {
       setError('Failed to process essay');
     }
   };

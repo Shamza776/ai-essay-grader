@@ -40,10 +40,10 @@ def extract_text_from_pdf_direct(pdf_path: str) -> str:
     Extract text directly from PDF (for text-based PDFs)
     """
     try:
-        import PyPDF2
+        from pypdf import PdfReader
         text = []
         with open(pdf_path, 'rb') as file:
-            reader = PyPDF2.PdfReader(file)
+            reader = PdfReader(file)
             for page_num, page in enumerate(reader.pages):
                 page_text = page.extract_text()
                 if page_text and page_text.strip():
@@ -51,7 +51,7 @@ def extract_text_from_pdf_direct(pdf_path: str) -> str:
         
         return "\n\n".join(text)
     except ImportError:
-        print("PyPDF2 not installed, skipping direct PDF extraction")
+        print("pypdf not installed, skipping direct PDF extraction")
         return ""
     except Exception as e:
         print(f"Direct PDF extraction failed: {e}")

@@ -1,8 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api.routes import auth, users, essays, rubrics, batch
+from app.core.database import Base, engine
 from app.api.routes import auth, users, rubrics, essays, batch, analytics
+# Import every model so create_all knows about all tables
+from app.models import user, rubric, essay, batch as batch_model  # noqa: F401
+
+# Create any missing tables on startup (safe to run repeatedly)
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="AI Essay Grader API",
@@ -13,17 +18,12 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", # Vite dev server
-                   "http://127.0.0.1:5173",  # Alternative localhost
-                   "http://localhost:5174",
-                   "http://127.0.0.1:5174",
-                  "http://localhost:3000",   # Alternative port
-                  "http://127.0.0.1:3000"],  
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=["*"],
     expose_headers=["*"],
-    max_age=3600,  # Cache preflight requests for 10 minutes
+    max_age=3600,  # Cache preflight requests for 1 hour
 )
 
 # Include routers
