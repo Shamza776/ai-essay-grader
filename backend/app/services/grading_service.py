@@ -6,6 +6,7 @@ Modes:
   hybrid  - both; AI score is proposed, scheme score shown beside it, and large
             gaps between the two are flagged for the teacher
 """
+from datetime import datetime, timedelta
 from typing import Any
 
 from app.core.config import settings
@@ -24,6 +25,20 @@ def normalise_mode(mode: str | None) -> str:
     if mode == "model_answer":
         return "scheme"
     return mode if mode in MODES else "hybrid"
+
+
+def check_ai_quota(db, user_id: int) -> None:
+    limit = settings.AI_DAILY_LIMIT_PER_USER
+    if limit <= 0:
+        return
+    since = datetime.now() - timedelta(days=1)
+    used = db.query(Essay).filter(
+        Essay.user_id == user_id,
+        Essay.graded_at >= since,
+        Essay.grading_mode.in_(["ai", "hybrid"]),
+    ).count()
+    if used >= limit:
+        raise ValueError(f"Daily AI grading limit reached ({limit} essays per 24 hours). Try a marking-scheme rubric or come back later.")
 
 
 def review_reasons(mode: str, ai: dict | None, scheme: dict | None, word_count: int) -> list[str]:
@@ -65,6 +80,7 @@ async def grade_essay(essay_id: int, db) -> dict[str, Any]:
 
     ai = None
     if mode in ("ai", "hybrid"):
+        check_ai_quota(db, essay.user_id)
         ai = await grade_with_ai(anonymize(text), rubric)
 
     if ai:

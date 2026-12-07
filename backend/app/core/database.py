@@ -1,12 +1,19 @@
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import declarative_base, sessionmaker
 from app.core.config import settings
 
-# Create database engine
+def _normalise_url(url: str) -> str:
+    # Some hosts hand out postgres://, which SQLAlchemy 2 no longer accepts
+    return "postgresql://" + url[len("postgres://"):] if url.startswith("postgres://") else url
+
+
+DATABASE_URL = _normalise_url(settings.DATABASE_URL)
+_is_sqlite = DATABASE_URL.startswith("sqlite")
+
 engine = create_engine(
-    settings.DATABASE_URL, 
-    connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {}
+    DATABASE_URL,
+    connect_args={"check_same_thread": False} if _is_sqlite else {},
+    pool_pre_ping=not _is_sqlite,  # serverless Postgres (Neon) drops idle connections
 )
 
 # Create session factory

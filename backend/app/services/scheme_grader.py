@@ -122,6 +122,6 @@ def scheme_feedback(result: dict) -> str:
         missing = r["missing_keywords"] + r["missed_points"]
         line = f"{r['criterion']}: {r['score']}/{r['max_score']:g}."
         if missing:
-            line += " Not found: " + "; ".join(str(m) for m in missing[:4]) + ("…" if len(missing) > 4 else "")
+            line += " Not found: " + "; ".join(str(m).replace("|", " / ") for m in missing[:4]) + ("…" if len(missing) > 4 else "")
         lines.append(line)
     return "\n".join(lines)
