@@ -19,7 +19,8 @@ from app.schemas.essay import (
     EssayUploadResponse, 
     EssayStatus, 
     EssayResponse,
-    GradeResponse
+    GradeResponse,
+    EssayReview,
 )
 from app.core.config import settings
 
@@ -213,6 +214,9 @@ def export_essays(
             "total_score": essay.total_score,
             "criteria_scores": essay.criteria_scores,
             "feedback": essay.feedback,
+            "grading_mode": essay.grading_mode,
+            "needs_review": essay.needs_review,
+            "reviewed_at": essay.reviewed_at,
             "processing_time": getattr(essay, 'processing_time', None),
             "extracted_text": essay.extracted_text[:500] + "..." if essay.extracted_text and len(essay.extracted_text) > 500 else essay.extracted_text
         })
@@ -258,6 +262,9 @@ def export_essays_data(
             "total_score": essay.total_score,
             "criteria_scores": essay.criteria_scores,
             "feedback": essay.feedback,
+            "grading_mode": essay.grading_mode,
+            "needs_review": essay.needs_review,
+            "reviewed_at": essay.reviewed_at,
         })
     
     return generate_report(essays_data, file_format)
@@ -293,10 +300,64 @@ def export_selected_essays(
             "total_score": essay.total_score,
             "criteria_scores": essay.criteria_scores,
             "feedback": essay.feedback,
+            "grading_mode": essay.grading_mode,
+            "needs_review": essay.needs_review,
+            "reviewed_at": essay.reviewed_at,
             "processing_time": getattr(essay, 'processing_time', None)
         })
     
     return generate_report(essays_data, format)
+
+
+@router.put("/{essay_id}/review", response_model=EssayResponse)
+def review_essay(
+    essay_id: int,
+    review: EssayReview,
+    db: Session = Depends(dependencies.get_db),
+    current_user: User = Depends(dependencies.get_current_active_user)
+):
+    """Teacher overrides scores and/or approves the final grade.
+
+    The original proposal stays in grading_details so changes are auditable.
+    """
+    essay = db.query(Essay).filter(Essay.id == essay_id).first()
+    if not essay:
+        raise HTTPException(status_code=404, detail="Essay not found")
+    if essay.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if essay.status != "graded" or not essay.criteria_scores:
+        raise HTTPException(status_code=400, detail="Only graded essays can be reviewed")
+
+    if review.criteria_scores:
+        overrides = {o.criterion: o.score for o in review.criteria_scores}
+        unknown = set(overrides) - {c["criterion"] for c in essay.criteria_scores}
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"Unknown criteria: {', '.join(sorted(unknown))}")
+        updated = []
+        for c in essay.criteria_scores:
+            c = dict(c)
+            if c["criterion"] in overrides:
+                new = overrides[c["criterion"]]
+                if new > c["max_score"]:
+                    raise HTTPException(status_code=400, detail=f"{c['criterion']}: score exceeds max {c['max_score']:g}")
+                if new != c["score"]:
+                    c["teacher_override"] = True
+                c["score"] = new
+            updated.append(c)
+        essay.criteria_scores = updated
+        essay.total_score = round(sum(c["score"] for c in updated), 1)
+
+    if review.feedback is not None:
+        essay.feedback = review.feedback
+    if review.teacher_comment is not None:
+        essay.teacher_comment = review.teacher_comment
+    if review.approve:
+        essay.reviewed_at = datetime.now()
+        essay.needs_review = False
+
+    db.commit()
+    db.refresh(essay)
+    return essay
 
 
 # Routes with a path parameter go last so fixed paths like /export match first.

@@ -5,6 +5,18 @@ from fastapi.responses import StreamingResponse
 from typing import List, Dict, Any
 from datetime import datetime
 
+def _max_score(essay: Dict[str, Any]):
+    return sum(float(c.get('max_score') or 0) for c in (essay.get('criteria_scores') or [])) or ''
+
+
+def _review_status(essay: Dict[str, Any]) -> str:
+    if essay.get('status') != 'graded':
+        return ''
+    if essay.get('reviewed_at'):
+        return 'approved'
+    return 'needs review' if essay.get('needs_review') else 'not reviewed'
+
+
 def export_to_csv(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
     """Export essays data to CSV"""
     
@@ -14,7 +26,8 @@ def export_to_csv(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
     # Define CSV columns
     fieldnames = [
         'essay_id', 'filename', 'uploaded_at', 'graded_at', 
-        'status', 'total_score', 'criteria_scores', 'feedback'
+        'status', 'total_score', 'max_score', 'grading_mode', 'review_status',
+        'criteria_scores', 'feedback'
     ]
     
     writer = csv.DictWriter(output, fieldnames=fieldnames)
@@ -29,7 +42,10 @@ def export_to_csv(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
             'graded_at': essay.get('graded_at', ''),
             'status': essay.get('status', ''),
             'total_score': essay.get('total_score', ''),
-            'criteria_scores': str(essay.get('criteria_scores', [])),
+            'max_score': _max_score(essay),
+            'grading_mode': essay.get('grading_mode') or '',
+            'review_status': _review_status(essay),
+            'criteria_scores': '; '.join(f"{c.get('criterion')}: {c.get('score')}/{c.get('max_score')}" for c in (essay.get('criteria_scores') or [])),
             'feedback': essay.get('feedback', '')
         }
         writer.writerow(row)
@@ -64,6 +80,9 @@ def export_to_excel(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
                 'Grade Date': essay.get('graded_at', ''),
                 'Status': essay.get('status', ''),
                 'Total Score': essay.get('total_score', ''),
+                'Max Score': _max_score(essay),
+                'Grading Mode': essay.get('grading_mode') or '',
+                'Review Status': _review_status(essay),
                 'Feedback': essay.get('feedback', '')
             })
         
@@ -86,7 +105,10 @@ def export_to_excel(essays_data: List[Dict[str, Any]]) -> StreamingResponse:
                         'Score': criterion.get('score', 0),
                         'Max Score': criterion.get('max_score', 0),
                         'Percentage': f"{(criterion.get('score', 0) / criterion.get('max_score', 1)) * 100:.1f}%",
-                        'Similarity': criterion.get('similarity', 0)
+                        'AI Pass Scores': ', '.join(str(x) for x in criterion.get('pass_scores') or []),
+                        'Marking Scheme Score': criterion.get('scheme_score', ''),
+                        'Teacher Override': 'yes' if criterion.get('teacher_override') else '',
+                        'Justification': criterion.get('justification', ''),
                     })
         
         if detailed_data:
