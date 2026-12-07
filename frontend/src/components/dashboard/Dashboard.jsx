@@ -43,7 +43,7 @@ const RecentEssayRow = ({ essay }) => (
       </span>
     </td>
     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-      {essay.total_score ? `${essay.total_score.toFixed(1)}%` : '-'}
+      {essay.total_score !== null && essay.total_score !== undefined ? `${Number(essay.total_score).toFixed(1).replace(/\.0$/, '')} pts` : '-'}
     </td>
     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
       <Link 

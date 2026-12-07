@@ -19,9 +19,15 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "./uploads"
     ALLOWED_EXTENSIONS: str = ".pdf,.jpg,.jpeg,.png"
     
-    # Models
-    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
-    FEEDBACK_MODEL: str = "distilgpt2"
+    # AI grading (any OpenAI-compatible API; defaults to Groq)
+    LLM_API_KEY: str = ""
+    LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
+    LLM_MODEL: str = "openai/gpt-oss-120b"
+    LLM_TIMEOUT_SECONDS: float = 60
+    AI_PASSES: int = 3            # independent grading passes per essay
+    AI_TEMPERATURE: float = 0.5   # some variation so passes can reveal uncertainty
+    # Flag a criterion for review when scores differ by more than this share of its max
+    DISAGREEMENT_THRESHOLD: float = 0.2
     
     class Config:
         env_file = ".env"

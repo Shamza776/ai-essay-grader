@@ -32,6 +32,12 @@ async def process_essay_record(essay: Essay, db: Session) -> dict:
         essay.total_score = result["total_score"]
         essay.criteria_scores = result["criteria_scores"]
         essay.feedback = result["feedback"]
+        essay.grading_mode = result["grading_mode"]
+        essay.grading_details = result["details"]
+        essay.needs_review = result["needs_review"]
+        essay.review_reasons = result["review_reasons"]
+        essay.reviewed_at = None
+        essay.teacher_comment = None
         essay.status = "graded"
         essay.graded_at = datetime.now()
         essay.processing_time = (datetime.now() - start_time).total_seconds()

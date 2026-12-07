@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime, JSON, Float
+from sqlalchemy import Boolean, Column, Integer, String, Text, ForeignKey, DateTime, JSON, Float
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.core.database import Base
@@ -25,6 +25,14 @@ class Essay(Base):
     criteria_scores = Column(JSON, nullable=True)  # Store scores per criterion
     feedback = Column(Text, nullable=True)
     processing_time = Column(Float, nullable=True) #time in seconds
+
+    # Fairness and teacher review
+    grading_mode = Column(String, nullable=True)        # scheme, ai or hybrid
+    grading_details = Column(JSON, nullable=True)       # AI passes, scheme result, original proposal
+    needs_review = Column(Boolean, default=False)
+    review_reasons = Column(JSON, nullable=True)        # why it was flagged
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)  # set when the teacher approves
+    teacher_comment = Column(Text, nullable=True)
     
     # Foreign keys
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
+from pydantic import ValidationError
 import logging
 
 from app.api import dependencies
@@ -24,9 +25,7 @@ def create_rubric(
     logger.info(f"Received data: {rubric_data}")
     
     try:
-        # Convert to dict and handle any issues
         rubric_dict = rubric_data.model_dump()
-        logger.info(f"Converted dict: {rubric_dict}")
         
         # Ensure grading_mode exists
         if 'grading_mode' not in rubric_dict:
@@ -131,9 +130,18 @@ def update_rubric(
             detail="Not authorized to update this rubric"
         )
     
-    # Update only provided fields
-    for field, value in rubric_data.model_dump(exclude_unset=True).items():
-        setattr(rubric, field, value)
+    # Update only provided fields, then re-check marking-scheme requirements
+    updates = rubric_data.model_dump(exclude_unset=True)
+    merged = {
+        "title": rubric.title, "description": rubric.description, "criteria": rubric.criteria,
+        "model_answer": rubric.model_answer, "grading_mode": rubric.grading_mode or "hybrid", **updates,
+    }
+    try:
+        validated = RubricCreate.model_validate(merged)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors(include_url=False, include_context=False))
+    for field in updates:
+        setattr(rubric, field, getattr(validated, field) if field != "criteria" else validated.model_dump()["criteria"])
     
     db.commit()
     db.refresh(rubric)
