@@ -124,7 +124,13 @@ async def _one_pass(essay_text: str, rubric: Any, seed: int) -> dict:
 
 async def grade_with_ai(anonymised_text: str, rubric: Any, passes: Optional[int] = None) -> dict:
     passes = passes or settings.AI_PASSES
-    results = await asyncio.gather(*(_one_pass(anonymised_text, rubric, seed) for seed in range(passes)), return_exceptions=True)
+    limit = asyncio.Semaphore(max(1, settings.AI_PASS_CONCURRENCY))
+
+    async def limited(seed: int) -> dict:
+        async with limit:
+            return await _one_pass(anonymised_text, rubric, seed)
+
+    results = await asyncio.gather(*(limited(seed) for seed in range(passes)), return_exceptions=True)
     good = [r for r in results if not isinstance(r, Exception)]
     errors = [str(r) for r in results if isinstance(r, Exception)]
     if not good:
@@ -160,4 +166,5 @@ async def grade_with_ai(anonymised_text: str, rubric: Any, passes: Optional[int]
         "passes_completed": len(good),
         "passes_failed": errors,
         "model": settings.LLM_MODEL,
+        "fallback_model": settings.LLM_FALLBACK_MODEL or None,
     }

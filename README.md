@@ -43,10 +43,12 @@ flowchart LR
   API --> DB[(Postgres<br/>Neon)]
   API --> OCR[Tesseract / pypdf<br/>text extraction]
   API --> SCHEME[Marking-scheme scorer<br/>rule-based]
-  API --> ANON[Anonymiser] --> LLM[LLM via OpenAI-compatible API<br/>Groq by default]
+  API --> ANON[Anonymiser] --> LLM[LLM via OpenAI-compatible API<br/>Gemini in the live demo]
   SCHEME --> FLAGS{Disagreement<br/>and evidence checks}
   LLM --> FLAGS --> REVIEW[Teacher review<br/>and approval]
 ```
+
+The live demo uses Google Gemini (`gemini-3.5-flash`, falling back to `gemini-3.5-flash-lite`) through its OpenAI-compatible endpoint.
 
 **Stack:** FastAPI, SQLAlchemy, Pydantic, React 19, Vite, Tailwind CSS, Recharts, Tesseract OCR, pytest and GitHub Actions. The LLM call is plain HTTP against the OpenAI-compatible chat API, so Groq, Gemini, OpenRouter or a local model can be swapped in with environment variables.
 
@@ -69,7 +71,7 @@ Requirements: Python 3.10+, Node 20+, and `tesseract-ocr` plus `poppler-utils` i
 cd backend
 python3 -m venv venv && . venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env            # add LLM_API_KEY for AI/hybrid modes (free key: console.groq.com/keys)
+cp .env.example .env            # add LLM_API_KEY for AI/hybrid modes (free key: aistudio.google.com/apikey)
 python -m scripts.seed_demo     # optional: demo / demo1234 with a sample rubric and essays
 uvicorn app.main:app --reload   # http://127.0.0.1:8000/docs
 
@@ -95,7 +97,9 @@ cd backend && python -m pytest   # 20 tests; the AI is mocked, so no key is need
 | `LLM_API_KEY` | (none) | API key for the grading model |
 | `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible endpoint |
 | `LLM_MODEL` | `openai/gpt-oss-120b` | Model id at that endpoint |
+| `LLM_FALLBACK_MODEL` | (none) | Used on retries when the main model is overloaded or rate-limited |
 | `AI_PASSES` | `3` | Independent AI passes per essay |
+| `AI_PASS_CONCURRENCY` | `1` | Passes run at once (keep at 1 on free tiers with per-minute limits) |
 | `DISAGREEMENT_THRESHOLD` | `0.2` | Share of a criterion's points that triggers a review flag |
 | `AI_DAILY_LIMIT_PER_USER` | `30` | AI-graded essays per user per 24 h (protects a public demo's quota) |
 | `VITE_API_URL` (frontend) | `http://127.0.0.1:8000/api` | Backend URL baked into the frontend build |

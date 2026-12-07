@@ -23,8 +23,10 @@ class Settings(BaseSettings):
     LLM_API_KEY: str = ""
     LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
     LLM_MODEL: str = "openai/gpt-oss-120b"
+    LLM_FALLBACK_MODEL: str = ""  # tried when the main model is overloaded or rate-limited
     LLM_TIMEOUT_SECONDS: float = 60
     AI_PASSES: int = 3            # independent grading passes per essay
+    AI_PASS_CONCURRENCY: int = 1  # passes run at once; keep low on free tiers with per-minute limits
     AI_TEMPERATURE: float = 0.5   # some variation so passes can reveal uncertainty
     # Flag a criterion for review when scores differ by more than this share of its max
     DISAGREEMENT_THRESHOLD: float = 0.2
